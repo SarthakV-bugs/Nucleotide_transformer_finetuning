@@ -1,0 +1,60 @@
+##Performing splice site prediction at nucleotide level resolution
+##input -> 6000bp
+##output -> 0-none, 1-splice acceptor, 2-splice donor
+
+##Model
+##Pretrained NT with frozen backbone
+1. train the splice head
+2. IA3 fine-tuning
+
+##Dataset construction
+1. Annotation for the splice junctions are from GENCODE gene annotations
+2. using the SpliceAI dataset pipeline
+
+##inputs for dataset construction
+reference genome (FASTA file, GRCH38.fa) + Splice annotations (GENCODE GTF)
+
+A splice site is defined by exon–intron boundaries:
+Donor site → exon end, marked by GU
+Acceptor site → exon start, marked by AG
+    Parse exon coordinates
+    Convert exon boundaries → donor / acceptor positions
+    Project those positions onto sequences
+    Build dense labels
+
+Label index = genomic index − window start
+
+#For each sample, we need a label vector such that;
+DNA sequence: 6000 bp
+Label vector: length 6000
+
+Sequence: ATCG...
+Labels:   0 0 0 2 0 0 1 0 ... #dense labeling, not window labeling
+
+#19/01/2026
+Parsed hg38 correctly (indexed FASTA, no RAM blowups)
+Parsed GENCODE GTF correctly
+Understood 1-based vs 0-based indexing
+Built correct acceptor & donor lookup sets
+Handled strand + reverse complement correctly
+Generated dense nucleotide-level labels
+Implemented SpliceAI-style loss masking
+Saved samples to disk
+
+##Tokenization
+NT -> 6-mer token, so: sequence / 6 == 0
+Therefore, each token will have 6 nucleotide and thus the labels are
+reshaped from 6000 to 1000, 6 (each token has 6 labels)
+
+##loss calculation
+##what does the model(splice head) outputs
+input = 6000bp
+logits shape = (batch_size, 1000, 6, 3) #3 probabilities for each of the nucleotides
+
+##each entry in the labels has the true class of nucleotides 'i' in token 't'
+which aligns with the model outputs to calculate loss
+##cross entropy loss function takes input(logits) as (N,C) and target(ground truth) as (N)
+
+##in our problem, we use loss mask, to define the 5000bp region for loss computation,
+therefore loss_mask=1 -> valid, loss_mask=0 -> edges(ignore) therefore loss = loss * loss_mask
+##loss is normalized by dividing it with valid nucleotides i.e. loss_mask

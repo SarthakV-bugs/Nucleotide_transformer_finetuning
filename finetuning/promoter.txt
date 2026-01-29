@@ -1,0 +1,53 @@
+#dataset obtained from hugging face as train.parquet and test.parquest which was prepared by the authors
+#source = InstaDeepAI/nucleotide_transformer_downstream_tasks_revised
+#Sequence length is correct (300 bp for promoters)
+#Positive/negative construction follows the paper
+#Ns already filtered
+#Balanced classes
+#Chromosome-based split already applied
+#Labels match Promoter all / TATA / non-TATA definitions
+##original data had to be pre-processed to satisfy the above conditions in the original work.
+
+#In the parquet files, the test parquet consists of the chr20/chr21, as mentioned in the paper.
+#out of 30k entries in the train dataset, 29872 are unique values and in test dataset, there are 1571 unique value /1584 rows
+
+#Duplicate sequences arise naturally due to overlapping promoter regions and random negative sampling and were retained
+to remain faithful to the original benchmark construction.
+
+#For embedding config, we chose layer 10 as the probe layer because literature suggests that
+middle layers learn representations corresponding to regulatory structures(promoters, enhancers)
+#also, layer 10 gives 40% depth out of the total ~24 layers for NT 500M
+
+#Pooling = convert token space → sequence space
+#3 represents the <cls> or start token
+#attention masks associate 1 with every token where attention needs to be put and 0 for attention not needed like padding tokens
+
+#shape: [batch_size, sequence_length, hidden_size]
+Explanation:
+batch_size = number of input sequences in the batch
+sequence_length = number of tokens (words or subwords) in each input sequence after tokenization (including special tokens like [CLS], [SEP])
+hidden_size = size of the vector representing each token (e.g., 768 for BERT-based)
+
+#workflow
+sequence -> tokenizer -> NT embeddings -> classifier -> MCC
+
+
+##Task 2 -> Fine-tuning on the promoter task
+NT -> sequence embedding -> classification head -> BCE loss
+#which representations to be used to classify ?
+#use CLS token from the last representation layer, as CLS token represents the information throughout the sequence.
+#full fine-tuning to get the baseline
+
+
+##IA3 or LoRA fine-tuning based on the technique used in the paper
+#IA3 fine-tuning keeps the encoder layers frozen as the base model's weights aren't updated
+
+
+
+
+##comparison between full and IA3 finetuning
+Approach	Trainable Parameters	% of Model
+Full Fine-tuning	500M	100%
+IA3	~1.3M	0.26%
+
+##~385× fewer parameters while maintaining competitive performance
